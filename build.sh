@@ -375,7 +375,7 @@ ninja_bin="third_party/ninja/ninja"
 if [[ "$TARGET" != "all" ]]; then
   if [ "${TARGET_EXPANDED}" = "${chrome_modern_target}" ]; then
     if [[ "$ARCH" == "arm64" ]]; then
-      ninja_build "${output_folder}" "${TARGET_EXPANDED}" chrome_public_apk system_webview_64_apk
+      ninja_build "${output_folder}" "${TARGET_EXPANDED}" chrome_public_apk
     elif [[ "$ARCH" == "arm" ]]; then
       ninja_build "${output_folder}" "${TARGET_EXPANDED}" chrome_public_apk system_webview_apk
     else
