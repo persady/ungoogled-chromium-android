@@ -38,7 +38,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check-keystore:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] || { echo "KEYSTORE_B64 / KEYSTORE_PASS secrets missing"; exit 1; }
+          printf '%s' "$KS_B64" | base64 -d > ks.jks
+          echo x > a.txt && zip -q a.zip a.txt
+          jarsigner -keystore ks.jks -storepass "$KS_PASS" -keypass "$KS_PASS" a.zip key0 >/dev/null
+          echo "keystore OK"
+          rm -f ks.jks
+
   build:
+    needs: check-keystore
     strategy:
       fail-fast: false
       matrix:
