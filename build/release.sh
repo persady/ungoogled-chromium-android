@@ -33,6 +33,32 @@ if [ -z "$APK_IN" ] && [ -n "$AAB_IN" ]; then
 fi
 [ -n "$APK_IN" ] || { echo "FATAL: no ChromePublic.apk and no bundle to derive one from"; exit 1; }
 
+# --- strip extra locales (keep only KEEP_LOCALES) before signing ---
+KEEP_LOCALES="${KEEP_LOCALES:-en-US fa}"
+_strip_dir="$OUT/apks/_stripped"; rm -rf "$_strip_dir"; mkdir -p "$_strip_dir"
+_stripped="$_strip_dir/ChromePublic.apk"
+cp "$APK_IN" "$_stripped"
+_del=()
+while IFS= read -r _f; do
+    _keep=0
+    for _l in $KEEP_LOCALES; do
+        case "$_f" in */"$_l".pak|*/"$_l".pak.*|*"locales#lang_${_l%%-*}"/*) _keep=1 ;; esac
+    done
+    [ "$_keep" = 1 ] || _del+=("$_f")
+done < <(unzip -Z1 "$_stripped" | grep -E '^assets/(stored-)?locales(#lang_[A-Za-z-]+)?/.*\.pak$' || true)
+if [ "${#_del[@]}" -gt 0 ]; then
+    printf '%s\n' "${_del[@]}" | zip -q -d "$_stripped" -@ || true
+    echo "stripped ${#_del[@]} locale files, kept: $KEEP_LOCALES"
+fi
+ZIPALIGN=$(ls src/third_party/android_sdk/public/build-tools/*/zipalign 2>/dev/null | sort -V | tail -1 || true)
+[ -x "${ZIPALIGN:-}" ] || ZIPALIGN=$(command -v zipalign || true)
+if [ -n "${ZIPALIGN:-}" ] && [ -x "$ZIPALIGN" ]; then
+    "$ZIPALIGN" -f -p 4 "$_stripped" "$_strip_dir/aligned.apk" && mv -f "$_strip_dir/aligned.apk" "$_stripped"
+    APK_IN="$_stripped"
+else
+    echo "WARN: zipalign not found, using original APK without locale stripping"
+fi
+
 KS="${UGC_KEYSTORE:-}"
 KS_ALIAS="${UGC_KEYSTORE_ALIAS:-key0}"
 KS_PASSFILE="${UGC_KEYSTORE_PASSFILE:-}"
